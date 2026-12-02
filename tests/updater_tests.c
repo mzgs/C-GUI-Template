@@ -1,6 +1,10 @@
+#include "platform.h"
 #include "updater.h"
 #include <stdio.h>
 #include <string.h>
+#ifdef __APPLE__
+#include <unistd.h>
+#endif
 
 static int failures = 0;
 
@@ -116,12 +120,37 @@ static void test_lifecycle(void) {
     CHECK(app_updater_create("mzgs/C-GUI-Template", "") == NULL);
 }
 
+#ifdef __APPLE__
+static void test_macos_bundle_signature(void) {
+    const char *app_a = "/System/Applications/Calculator.app";
+    const char *app_b = "/System/Applications/TextEdit.app";
+    if (access(app_a, F_OK) != 0 || access(app_b, F_OK) != 0) return;
+
+    bool has_cert = false;
+    char err[256] = "";
+    CHECK(macos_updater_verify_bundle_signature(app_a, app_a, &has_cert,
+                                                NULL, NULL, err, sizeof err));
+    CHECK(has_cert);
+    CHECK(err[0] == '\0');
+
+    has_cert = false;
+    err[0] = '\0';
+    CHECK(!macos_updater_verify_bundle_signature(app_a, app_b, &has_cert,
+                                                 NULL, NULL, err, sizeof err));
+    CHECK(has_cert);
+    CHECK(strstr(err, "code signature verification") != NULL);
+}
+#endif
+
 int main(void) {
     test_valid_repo();
     test_extract_release_tag();
     test_compare_versions();
     test_check_due();
     test_lifecycle();
+#ifdef __APPLE__
+    test_macos_bundle_signature();
+#endif
     if (failures > 0) {
         fprintf(stderr, "%d test(s) failed\n", failures);
         return 1;
