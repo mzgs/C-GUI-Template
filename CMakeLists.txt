@@ -45,7 +45,7 @@ find_package(Threads REQUIRED)
 include(FetchContent)
 FetchContent_Declare(cui
     GIT_REPOSITORY https://github.com/mzgs/Better-C-UI.git
-    GIT_TAG 437c279afaeced0c501ed7fbb04b5d64060fffe9)
+    GIT_TAG 9b59f7e4e5630fbf4c92c8946d28b1a9d2fde479)
 FetchContent_Declare(yyjson
     GIT_REPOSITORY https://github.com/ibireme/yyjson.git
     GIT_TAG 6447536015f3d600f3d65323b10976103b337ca7)
