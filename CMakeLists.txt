@@ -45,7 +45,7 @@ find_package(Threads REQUIRED)
 include(FetchContent)
 FetchContent_Declare(cui
     GIT_REPOSITORY https://github.com/mzgs/Better-C-UI.git
-    GIT_TAG 9b59f7e4e5630fbf4c92c8946d28b1a9d2fde479)
+    GIT_TAG afff67e5a15b775f87f7a47b8d4eacf754b7ffd9)
 FetchContent_Declare(yyjson
     GIT_REPOSITORY https://github.com/ibireme/yyjson.git
     GIT_TAG 6447536015f3d600f3d65323b10976103b337ca7)
@@ -198,6 +198,10 @@ endif()
 
 include(CTest)
 if(BUILD_TESTING)
+    if(UNIX)
+        add_test(NAME init_rerun COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/tests/init_rerun.sh")
+    endif()
+
     add_executable(log_tests tests/log_tests.c)
     target_link_libraries(log_tests PRIVATE app_log app_common)
     add_test(NAME log_tests COMMAND log_tests)

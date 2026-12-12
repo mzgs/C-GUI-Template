@@ -60,6 +60,7 @@ void chrome_reset_settings(app_chrome *chrome) {
     memcpy(defaults.keybindings, chrome->settings.keybindings, sizeof defaults.keybindings);
     app_settings_reset_keybindings(&defaults);
     chrome->settings = defaults;
+    chrome->settings_load_failed = false;
     chrome->command_palette_kb =
         app_settings_find_keybinding(&chrome->settings, APP_KEYBINDING_COMMAND_PALETTE);
 }
@@ -370,12 +371,12 @@ void chrome_reload_appearance(app_chrome *chrome, cui_ctx *ui) {
 
 bool chrome_save_settings(app_chrome *chrome, cui_ctx *ui) {
     bool prev_failed = chrome->settings_save_failed;
-    bool ok = app_settings_save(&chrome->settings, chrome->cli.settings_path);
+    bool ok = !chrome->settings_load_failed &&
+              app_settings_save(&chrome->settings, chrome->cli.settings_path);
     chrome->settings_save_failed = !ok;
-    chrome->settings_dirty = false;
-    if (ok) {
-        chrome->window_dirty = false;
-    } else if (!prev_failed) {
+    chrome->settings_dirty = !ok;
+    chrome->window_dirty = false;
+    if (!ok && !prev_failed && !chrome->settings_load_failed) {
         app_chrome_notify(chrome, ui, "Couldn’t save settings.", CUI_TONE_DANGER);
     }
     return ok;
@@ -485,9 +486,7 @@ static bool capture_live_window_bounds(app_chrome *chrome) {
 
 static void save_if_dirty(app_chrome *chrome) {
     if (chrome->settings_dirty || chrome->window_dirty) {
-        app_settings_save(&chrome->settings, chrome->cli.settings_path);
-        chrome->settings_dirty = false;
-        chrome->window_dirty = false;
+        chrome_save_settings(chrome, NULL);
     }
 }
 
@@ -613,7 +612,8 @@ static void chrome_poll_updater(app_chrome *chrome, cui_ctx *ui) {
         chrome->update_relaunching = true;
         capture_live_window_bounds(chrome);
         save_if_dirty(chrome);
-        if (app_updater_relaunch(snap.relaunch_path)) {
+        if (app_updater_relaunch(snap.relaunch_path, chrome->cli.settings_path,
+                                 chrome->cli.software_renderer)) {
             cui_app_quit(NULL);
         } else {
             chrome->update_relaunch_failed = true;
@@ -701,6 +701,8 @@ static void sync_window_state(app_chrome *chrome, cui_ctx *ui) {
     if (cui_app_ui(NULL) != ui) return;
     if (chrome->window_state_ui != ui) {
         chrome->window_state_ui = ui;
+        if (chrome->settings_load_failed)
+            app_chrome_notify(chrome, ui, "Couldn’t load settings. Autosave is paused.", CUI_TONE_WARNING);
         chrome->window_fullscreen_pending = false;
         chrome->window_reset_pending = false;
         chrome->window_reset_settling = false;
@@ -775,8 +777,7 @@ static void sync_window_state(app_chrome *chrome, cui_ctx *ui) {
     if (chrome->window_dirty) {
         double elapsed = cui_time(ui) - chrome->window_dirty_since;
         if (elapsed >= 0.5) {
-            chrome->settings_save_failed = !app_settings_save(&chrome->settings, chrome->cli.settings_path);
-            chrome->window_dirty = false;
+            chrome_save_settings(chrome, ui);
         } else {
             cui_request_wakeup(ui, (float)(0.5 - elapsed) + 0.02f);
         }
@@ -1041,9 +1042,7 @@ bool app_chrome_init(app_chrome *chrome, int argc, char **argv, int *exit_code) 
     }
     app_log_install_crash_handler();
     app_log_info("Starting %s %s", APP_NAME, APP_VERSION);
-    chrome->settings.defer_unknown_keybindings = true;
-    app_settings_load(&chrome->settings, chrome->cli.settings_path);
-    chrome->settings.defer_unknown_keybindings = false;
+    chrome->settings_load_failed = !app_settings_load_startup(&chrome->settings, chrome->cli.settings_path);
     const char *env_theme = getenv("CUI_THEME");
     const char *env_accent = getenv("CUI_ACCENT");
     const char *env_screenshot = getenv("CUI_SCREENSHOT");

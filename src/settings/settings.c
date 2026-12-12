@@ -406,7 +406,7 @@ static void format_mods(int mods, char *buf, size_t cap) {
     }
 }
 
-bool app_settings_load(app_settings *settings, const char *override) {
+static bool load_settings(app_settings *settings, const char *override, bool startup) {
     if (!settings) return false;
     path_char path[SETTINGS_PATH_CAP];
     if (!settings_path(path, override)) return false;
@@ -416,7 +416,8 @@ bool app_settings_load(app_settings *settings, const char *override) {
     FILE *file = fopen(path, "rb");
 #endif
     if (!file) {
-        if (errno != ENOENT) app_log_warn("Could not read settings.json (errno=%d)", errno);
+        if (errno == ENOENT) return startup;
+        app_log_warn("Could not read settings.json (errno=%d)", errno);
         return false;
     }
     yyjson_doc *doc = yyjson_read_fp(file, YYJSON_READ_ALLOW_BOM, NULL, NULL);
@@ -528,7 +529,7 @@ bool app_settings_load(app_settings *settings, const char *override) {
             if (existing >= 0) {
                 loaded.keybindings[existing].combo = combo;
                 applied = true;
-            } else if (loaded.defer_unknown_keybindings) {
+            } else if (startup) {
                 int def_idx = find_deferred_keybinding(&loaded, id);
                 if (def_idx >= 0) {
                     loaded.deferred_keybindings[def_idx].combo = combo;
@@ -547,6 +548,14 @@ bool app_settings_load(app_settings *settings, const char *override) {
     if (!applied) return false;
     *settings = loaded;
     return true;
+}
+
+bool app_settings_load_startup(app_settings *settings, const char *path) {
+    return load_settings(settings, path, true);
+}
+
+bool app_settings_load(app_settings *settings, const char *path) {
+    return load_settings(settings, path, false);
 }
 
 bool app_settings_save(const app_settings *settings, const char *override) {

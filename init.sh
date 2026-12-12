@@ -405,7 +405,8 @@ if [ -z "$CUR_PROJECT" ] || [ -z "$CUR_VERSION" ] || [ -z "$CUR_NAME" ] || [ -z 
 fi
 
 IS_TEMPLATE_DEFAULTS=0
-if [ "$CUR_PROJECT" = "c_gui_template" ] || [ "$CUR_NAME" = "C GUI Template" ]; then
+if [ "$CUR_REPO" = "mzgs/C-GUI-Template" ] &&
+   { [ "$CUR_PROJECT" = "c_gui_template" ] || [ "$CUR_NAME" = "C GUI Template" ]; }; then
     IS_TEMPLATE_DEFAULTS=1
 fi
 
@@ -444,10 +445,8 @@ fi
 
 # Compute smart default repo
 DEFAULT_REPO="$CUR_REPO"
-if [ -n "$DETECTED_REPO" ]; then
+if [ "$IS_TEMPLATE_DEFAULTS" -eq 1 ]; then
     DEFAULT_REPO="$DETECTED_REPO"
-elif [ "$CUR_REPO" = "mzgs/C-GUI-Template" ]; then
-    DEFAULT_REPO=""
 fi
 
 # Compute smart default version
@@ -578,7 +577,7 @@ if [ -z "$APP_SLUG" ]; then
     APP_SLUG="app"
 fi
 DERIVED_BUNDLE_ID="com.${OWNER_SLUG}.${APP_SLUG}"
-if [ "$IS_TEMPLATE_DEFAULTS" -eq 0 ] && [ "$NEW_TARGET" = "$CUR_TARGET" ] && [ "$NEW_REPO" = "$CUR_REPO" ] && { [ -n "$NEW_REPO" ] || [ "$NEW_AUTHOR" = "$CUR_AUTHOR" ]; }; then
+if [ "$IS_TEMPLATE_DEFAULTS" -eq 0 ] && [ -n "$CUR_BUNDLE_ID" ]; then
     DEFAULT_BUNDLE_ID="$CUR_BUNDLE_ID"
 else
     DEFAULT_BUNDLE_ID="$DERIVED_BUNDLE_ID"

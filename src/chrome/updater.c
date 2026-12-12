@@ -515,9 +515,11 @@ bool app_updater_is_busy(app_updater *updater) {
     return busy;
 }
 
-bool app_updater_relaunch(const char *relaunch_path) {
+bool app_updater_relaunch(const char *relaunch_path, const char *settings_path, bool software_renderer) {
 #ifdef _WIN32
     (void)relaunch_path;
+    (void)settings_path;
+    (void)software_renderer;
     return false;
 #else
     if (!relaunch_path || !relaunch_path[0]) return false;
@@ -545,16 +547,23 @@ bool app_updater_relaunch(const char *relaunch_path) {
             close(fd);
         }
         static const char script[] =
-            "pid=\"$1\"; target=\"$2\"; i=0; "
+            "pid=\"$1\"; target=\"$2\"; settings=\"$3\"; shift 3; i=0; "
+#ifdef __APPLE__
+            /* Launch Services can start the new app in a different directory. */
+            "case \"$settings\" in ''|/*) ;; *) settings=\"$PWD/$settings\" ;; esac; "
+#endif
+            "if [ -n \"$settings\" ]; then set -- \"$@\" --settings \"$settings\"; fi; "
             "while kill -0 \"$pid\" 2>/dev/null && [ \"$i\" -lt 100 ]; do "
             "sleep 0.05; i=$((i + 1)); "
             "done; "
 #ifdef __APPLE__
-            "/usr/bin/open -n \"$target\"";
+            "exec /usr/bin/open -n \"$target\" --args \"$@\"";
 #else
-            "exec \"$target\"";
+            "exec \"$target\" \"$@\"";
 #endif
-        execl("/bin/sh", "sh", "-c", script, "relaunch", pid_str, relaunch_path, (char *)NULL);
+        execl("/bin/sh", "sh", "-c", script, "relaunch", pid_str, relaunch_path,
+              settings_path ? settings_path : "", software_renderer ? "--software" : (char *)NULL,
+              (char *)NULL);
         _exit(127);
     }
     int status = 0;

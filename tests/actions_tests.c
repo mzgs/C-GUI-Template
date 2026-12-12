@@ -108,13 +108,49 @@ static bool read_text_file(const char *path, char *buf, size_t cap) {
 }
 
 static void init_test_chrome(app_chrome *chrome, const char *settings_path) {
-    char arg0[] = "actions_tests";
-    char arg1[] = "--settings";
-    char arg2[1024];
-    snprintf(arg2, sizeof arg2, "%s", settings_path);
-    char *argv[] = { arg0, arg1, arg2 };
+    char *argv[] = { "actions_tests", "--settings", (char *)settings_path };
     int exit_code = 0;
     CHECK(app_chrome_init(chrome, 3, argv, &exit_code));
+}
+
+static void test_settings_recovery(void) {
+    char dir[1024], path[1088], saved[1024] = "";
+    temp_settings_path("recovery", dir, sizeof dir, path, sizeof path);
+    app_chrome chrome;
+    const char *damaged = "{\"example_number\":72,";
+    CHECK(write_text_file(path, damaged));
+    init_test_chrome(&chrome, path);
+    CHECK(chrome.settings_load_failed);
+    CHECK(!chrome_save_settings(&chrome, NULL));
+    chrome.window_dirty = true;
+    app_chrome_shutdown(&chrome);
+    CHECK(read_text_file(path, saved, sizeof saved));
+    CHECK(strcmp(saved, damaged) == 0);
+
+    init_test_chrome(&chrome, path);
+    chrome_reset_settings(&chrome);
+    CHECK(chrome_save_settings(&chrome, NULL));
+    app_chrome_shutdown(&chrome);
+    CHECK(remove(path) == 0);
+
+    init_test_chrome(&chrome, path);
+    CHECK(!chrome.settings_load_failed);
+    CHECK(!app_settings_load(&chrome.settings, path));
+    chrome.settings.example_number = 85;
+#ifdef _WIN32
+    CHECK(_mkdir(path) == 0);
+#else
+    CHECK(mkdir(path, 0700) == 0);
+#endif
+    CHECK(!chrome_save_settings(&chrome, NULL));
+    CHECK(chrome.settings_dirty && chrome.settings_save_failed);
+    CHECK(test_rmdir(path) == 0);
+    app_chrome_shutdown(&chrome);
+    CHECK(!chrome.settings_dirty && !chrome.settings_save_failed);
+    init_test_chrome(&chrome, path);
+    CHECK(chrome.settings.example_number == 85);
+    app_chrome_shutdown(&chrome);
+    cleanup_test_dir(dir, path);
 }
 
 static void test_registration_and_trigger(void) {
@@ -703,6 +739,7 @@ static void test_settings_dir_rejects_file_and_env_path(void) {
 }
 
 int main(void) {
+    test_settings_recovery();
     test_registration_and_trigger();
     test_deferred_keybindings_persistence_and_reset();
     test_palette_provider_and_group_coalescing();

@@ -113,6 +113,7 @@ typedef struct {
     int last_update_state;
 
     /* Internal lifecycle & persistence tracking */
+    bool settings_load_failed;
     bool settings_save_failed;
     bool settings_dirty;
     bool window_dirty;

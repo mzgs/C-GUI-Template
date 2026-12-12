@@ -80,10 +80,11 @@ typedef struct {
     /* Internal: keybindings loaded from settings.json before actions register. */
     app_deferred_keybinding deferred_keybindings[APP_MAX_KEYBINDINGS];
     int deferred_keybinding_count;
-    bool defer_unknown_keybindings;
 } app_settings;
 
 /* A NULL path uses the app's per-user settings.json. */
+/* Startup accepts a missing file and defers bindings until actions register. */
+bool app_settings_load_startup(app_settings *settings, const char *path);
 bool app_settings_load(app_settings *settings, const char *path);
 bool app_settings_save(const app_settings *settings, const char *path);
 bool app_settings_dir(char *out, size_t capacity, const char *path, bool create);

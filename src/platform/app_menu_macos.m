@@ -39,6 +39,7 @@ static NSString *macos_key_equivalent(cui_key key, bool *is_function_key) {
     case CUI_KEY_ESCAPE: ch = 0x1b; break;
     case CUI_KEY_BACKSPACE: ch = NSBackspaceCharacter; break;
     case CUI_KEY_DELETE: ch = NSDeleteFunctionKey; *is_function_key = true; break;
+    case CUI_KEY_INSERT: ch = NSInsertFunctionKey; *is_function_key = true; break;
     case CUI_KEY_SPACE: ch = ' '; break;
     case CUI_KEY_LEFT: ch = NSLeftArrowFunctionKey; *is_function_key = true; break;
     case CUI_KEY_RIGHT: ch = NSRightArrowFunctionKey; *is_function_key = true; break;
@@ -48,12 +49,10 @@ static NSString *macos_key_equivalent(cui_key key, bool *is_function_key) {
     case CUI_KEY_END: ch = NSEndFunctionKey; *is_function_key = true; break;
     case CUI_KEY_PAGE_UP: ch = NSPageUpFunctionKey; *is_function_key = true; break;
     case CUI_KEY_PAGE_DOWN: ch = NSPageDownFunctionKey; *is_function_key = true; break;
-    case CUI_KEY_MINUS: ch = '-'; break;
-    case CUI_KEY_EQUAL: ch = '='; break;
-    case CUI_KEY_COMMA: ch = ','; break;
-    case CUI_KEY_PERIOD: ch = '.'; break;
-    case CUI_KEY_SLASH: ch = '/'; break;
-    default: return @"";
+    default: {
+        const char *name = cui_key_name(key);
+        return name[0] && !name[1] ? [NSString stringWithUTF8String:name] : @"";
+    }
     }
     return [NSString stringWithCharacters:&ch length:1];
 }

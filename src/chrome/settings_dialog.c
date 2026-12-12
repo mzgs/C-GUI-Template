@@ -370,6 +370,8 @@ void chrome_draw_settings_dialog(app_chrome *chrome, cui_ctx *ui) {
                                .gap = 12) {
                         bool changed = false;
                         cui_heading(ui, chrome_section_labels[chrome->settings_section], 4);
+                        if (chrome->settings_load_failed)
+                            cui_secondary(ui, "Autosave paused. Repair the settings file and restart, or reset settings to replace it.");
                         switch (chrome->settings_section) {
                         case SETTINGS_SECTION_GENERAL:
                             changed = draw_general_section(chrome, ui, compact);
@@ -384,16 +386,18 @@ void chrome_draw_settings_dialog(app_chrome *chrome, cui_ctx *ui) {
                             changed = draw_about_section(chrome, ui);
                             break;
                         }
-                        if (changed || (chrome->settings_dirty && chrome->settings_section != SETTINGS_SECTION_GENERAL)) {
+                        if (changed || (chrome->settings_dirty && !chrome->settings_save_failed &&
+                                        chrome->settings_section != SETTINGS_SECTION_GENERAL)) {
                             chrome_save_settings(chrome, ui);
                         }
-                        if (chrome->settings_save_failed) cui_secondary(ui, "Couldn’t save settings.");
+                        if (chrome->settings_save_failed && !chrome->settings_load_failed)
+                            cui_secondary(ui, "Couldn’t save settings.");
                     }
                 }
             }
         }
     }
-    if (!chrome->settings_open && chrome->settings_dirty) {
+    if (!chrome->settings_open && chrome->settings_dirty && !chrome->settings_save_failed) {
         chrome_save_settings(chrome, ui);
     }
     if (chrome->update_auto_checked &&
